@@ -1,0 +1,36 @@
+void *hello(int x=0,int y=0)
+{
+	printf("X + Y is");
+	return;
+}
+
+void printf(int str)
+{
+	return str;
+}
+
+int main()
+{
+	int z = 3;
+	string y = "bye";
+	int x = 33;
+
+	x = 45;
+
+	int result = switch(z) {
+		case 1 => 2;
+		case 2 => 3;
+		case 3 => 4;
+		default => {
+			printf("Hello, World! %num", 33);
+			yield 33;
+		}
+	};
+
+	return 0;
+}
+
+void printf(int loop, int zoop)
+{
+	return 0;
+}

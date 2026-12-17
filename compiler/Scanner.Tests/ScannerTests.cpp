@@ -1,5 +1,7 @@
 #include <cmath>
 #include <initializer_list>
+#include <iostream>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -8,11 +10,13 @@
 
 #include <CppUnitTest.h>
 
-#include "Scanner/Location.h"
-#include "Scanner/Scanner.h"
-#include "Scanner/ScannerException.h"
-#include "Scanner/SourceReader.h"
-#include "Scanner/Token.h"
+#include "Exceptions\ParserException.h"
+#include "Exceptions\ScannerException.h"
+#include "Exceptions\SemanticException.h"
+#include "Scanner\Headers\Location.h"
+#include "Scanner\Headers\Scanner.h"
+#include "Scanner\Headers\SourceReader.h"
+#include "Scanner\Headers\Token.h"
 
 using namespace Microsoft::VisualStudio::CppUnitTestFramework;
 
@@ -351,8 +355,8 @@ public:
 		const std::string diagnostic = error.what();
 		Assert::IsTrue( diagnostic.find( "Unexpected character [Line 1: Char 5]" ) != std::string::npos );
 		Assert::IsTrue( diagnostic.find( "@L1:C5" ) != std::string::npos );
-		Assert::IsTrue( diagnostic.find( "\033[90m|\033[0m\t" ) != std::string::npos );
-		Assert::IsTrue( diagnostic.find( "\033[38;2;220;90;90m~\033[0m" ) != std::string::npos );
+		Assert::IsTrue( diagnostic.find( "\033[90m|\033[0m abc @ xyz" ) != std::string::npos );
+		Assert::IsTrue( diagnostic.find( "\033[90m|\033[0m     \033[38;2;220;90;90m~\033[0m" ) != std::string::npos );
 		Assert::IsTrue( error.getLocation().has_value() );
 		Assert::IsTrue( error.getLocation()->getLength() == 1 );
 	}
@@ -363,6 +367,67 @@ public:
 
 		Assert::IsTrue( std::string( error.what() ) == "Scanner has already run." );
 		Assert::IsFalse( error.getLocation().has_value() );
+	}
+
+	TEST_METHOD( ExceptionsOwnTheirSourcePaths )
+	{
+		const auto scannerError = [] {
+			const SourceReader reader( "@", std::string( "scanner.gnv" ) );
+			return ScannerException( "unexpected", reader, Location( 1, 1, 0, 1 ) );
+		}();
+		const Token token( TokenType::IDENTIFIER, "x", Location( 1, 1, 0, 1 ) );
+		const ParserException parserError( "unexpected", "x", std::string( "parser.gnv" ), token );
+		const SemanticException semanticError( "undeclared", "x", std::string( "semantic.gnv" ), token );
+		Assert::IsTrue( scannerError.getSourcePath() == "scanner.gnv" );
+		Assert::IsTrue( parserError.getSourcePath() == "parser.gnv" );
+		Assert::IsTrue( semanticError.getSourcePath() == "semantic.gnv" );
+	}
+
+	TEST_METHOD( LocationFreeScannerExceptionsRetainPath )
+	{
+		const SourceReader reader( "", "reader.gnv" );
+		try
+		{
+			(void)reader.previous();
+			Assert::Fail( L"Expected a scanner exception." );
+		}
+		catch (const ScannerException& error)
+		{
+			Assert::IsTrue( error.getSourcePath() == "reader.gnv" );
+			Assert::IsFalse( error.getLocation().has_value() );
+		}
+
+		Scanner scanner( "name", "scanner.gnv" );
+		(void)scanner.scan();
+		try
+		{
+			(void)scanner.scan();
+			Assert::Fail( L"Expected a scanner exception." );
+		}
+		catch (const ScannerException& error)
+		{
+			Assert::IsTrue( error.getSourcePath() == "scanner.gnv" );
+			Assert::IsFalse( error.getLocation().has_value() );
+		}
+	}
+
+	TEST_METHOD( ScannerReportsPathBeforeRedErrorPrefix )
+	{
+		Scanner scanner( "@", std::string( "folder\\source.gnv" ) );
+		std::ostringstream output;
+		std::streambuf* previous = std::cerr.rdbuf( output.rdbuf() );
+		try
+		{
+			(void)scanner.scan();
+		}
+		catch (...)
+		{
+			std::cerr.rdbuf( previous );
+			throw;
+		}
+		std::cerr.rdbuf( previous );
+		Assert::IsTrue( scanner.hadExceptions() );
+		Assert::IsTrue( output.str().starts_with( "folder\\source.gnv: \033[38;2;220;90;90merror: \033[0m" ) );
 	}
 
 	TEST_METHOD( ScannerExceptionPreservesTokenUnderlineLength )
@@ -378,6 +443,97 @@ public:
 		const std::string diagnostic = error.what();
 		Assert::IsTrue( diagnostic.find( "@L1:C3" ) != std::string::npos );
 		Assert::IsTrue( diagnostic.find( "\033[38;2;220;90;90m~~~~~\033[0m" ) != std::string::npos );
+	}
+
+	TEST_METHOD( ExceptionsPreserveDiagnosticFormatting )
+	{
+		const std::string source = "\talpha\r\nbeta";
+		const SourceReader reader( source );
+		const Token first( TokenType::IDENTIFIER, "alpha", Location( 1, 2, 1, 5 ) );
+		const Token last( TokenType::IDENTIFIER, "beta", Location( 2, 1, 8, 4 ) );
+		const ScannerException scannerError( "problem", reader, first.getLocation() );
+		const ParserException parserError( "problem", source, "test.gnv", first, last );
+		const std::string scannerDiagnostic = scannerError.what();
+		const std::string parserDiagnostic = parserError.what();
+		for (const std::string* diagnostic : { &scannerDiagnostic, &parserDiagnostic })
+		{
+			Assert::IsTrue( diagnostic->find( "problem [Line 1: Char 5]" ) != std::string::npos );
+			Assert::IsTrue( diagnostic->find( "@L1:C5" ) != std::string::npos );
+			Assert::IsTrue( diagnostic->find( "\033[90m|\033[0m     alpha" ) != std::string::npos );
+			Assert::IsTrue( diagnostic->find( "\033[90m|\033[0m     \033[38;2;220;90;90m~~~~~\033[0m" ) != std::string::npos );
+		}
+		Assert::IsTrue( parserDiagnostic.find( "@L2:C1" ) != std::string::npos );
+		Assert::IsTrue( parserDiagnostic.find( "\033[90m|\033[0m \033[38;2;220;90;90m~~~~\033[0m" ) != std::string::npos );
+	}
+
+	TEST_METHOD( SemanticExceptionFormatsAndOwnsDiagnostic )
+	{
+		const Token name( TokenType::IDENTIFIER, "missing", Location( 1, 5, 4, 7 ) );
+		const SemanticException error( "Undeclared variable", std::string( "int missing;" ), name );
+		const std::string diagnostic = error.what();
+		Assert::IsTrue( diagnostic.find( "Undeclared variable [Line 1: Char 5]" ) != std::string::npos );
+		Assert::IsTrue( diagnostic.find( "@L1:C5" ) != std::string::npos );
+		Assert::IsTrue( diagnostic.find( "\033[90m|\033[0m int missing;" ) != std::string::npos );
+		Assert::IsTrue( diagnostic.find( "\033[90m|\033[0m     \033[38;2;220;90;90m~~~~~~~\033[0m" ) != std::string::npos );
+		Assert::IsTrue( error.getLocation().has_value() );
+		Assert::AreEqual( 5, error.getLocation()->getChar() );
+
+		const SemanticException withoutLocation( "Missing entry point" );
+		Assert::IsTrue( std::string( withoutLocation.what() ) == "Missing entry point" );
+		Assert::IsFalse( withoutLocation.getLocation().has_value() );
+	}
+
+	TEST_METHOD( TabbedDiagnosticsUseVisualColumnsAndPreserveSourceOffsets )
+	{
+		const std::string source = " \t \tmissing";
+		Scanner scanner( source );
+		const auto tokens = scanner.scanLine();
+		Assert::AreEqual( std::size_t( 1 ), tokens.size() );
+		const Token& token = tokens[0];
+		Assert::AreEqual( 5, token.getLocation().getChar() );
+		Assert::AreEqual( 4, token.getLocation().getIndex() );
+
+		const SemanticException error( "Undeclared", source, token );
+		const std::string diagnostic = error.what();
+		Assert::IsTrue( diagnostic.find( "Undeclared [Line 1: Char 9]" ) != std::string::npos );
+		Assert::IsTrue( diagnostic.find( "@L1:C9" ) != std::string::npos );
+		Assert::IsTrue( diagnostic.find( "\033[90m|\033[0m         missing" ) != std::string::npos );
+		Assert::IsTrue( diagnostic.find( "\033[90m|\033[0m         \033[38;2;220;90;90m~~~~~~~\033[0m" ) != std::string::npos );
+	}
+
+	TEST_METHOD( ScannerReportsVisualColumnAfterTab )
+	{
+		const std::string source = "\t@";
+		Scanner scanner( source );
+		bool threw = false;
+		try
+		{
+			(void)scanner.scanLine();
+		}
+		catch (const ScannerException& error)
+		{
+			threw = true;
+			const std::string diagnostic = error.what();
+			Assert::IsTrue( diagnostic.find( "[Line 1: Char 5]" ) != std::string::npos );
+			Assert::IsTrue( diagnostic.find( "@L1:C5" ) != std::string::npos );
+			Assert::IsTrue( diagnostic.find( "\033[90m|\033[0m     @" ) != std::string::npos );
+			Assert::IsTrue( diagnostic.find( "\033[90m|\033[0m     \033[38;2;220;90;90m~\033[0m" ) != std::string::npos );
+		}
+		Assert::IsTrue( threw, L"Expected a scanner error after the tab." );
+	}
+
+	TEST_METHOD( DiagnosticUnderlineExpandsTabsInRanges )
+	{
+		const std::string source = "a\tb\r\n\tend";
+		const Token first( TokenType::IDENTIFIER, "a", Location( 1, 1, 0, 1 ) );
+		const Token last( TokenType::IDENTIFIER, "end", Location( 2, 2, 6, 3 ) );
+		const ParserException error( "Range", source, "test.gnv", first, last );
+		const std::string diagnostic = error.what();
+		Assert::IsTrue( diagnostic.find( "\033[90m|\033[0m a   b" ) != std::string::npos );
+		Assert::IsTrue( diagnostic.find( "\033[90m|\033[0m \033[38;2;220;90;90m~~~~~\033[0m" ) != std::string::npos );
+		Assert::IsTrue( diagnostic.find( "@L2:C1" ) != std::string::npos );
+		Assert::IsTrue( diagnostic.find( "\033[90m|\033[0m     end" ) != std::string::npos );
+		Assert::IsTrue( diagnostic.find( "\033[90m|\033[0m \033[38;2;220;90;90m~~~~~~~\033[0m" ) != std::string::npos );
 	}
 
 	TEST_METHOD( ScanLineStopsAtNewlineAndCanContinueWithTheNextLine )
@@ -414,11 +570,11 @@ public:
 			{TokenType::IDENTIFIER, "name"},
 			{TokenType::EOFSYMBOL, ""}
 			} );
-		Assert::IsFalse( validScanner.hasExceptions() );
+		Assert::IsFalse( validScanner.hadExceptions() );
 
 		Scanner invalidScanner( std::string( "@" ) );
 		const auto invalidTokens = invalidScanner.scan();
-		Assert::IsTrue( invalidScanner.hasExceptions() );
+		Assert::IsTrue( invalidScanner.hadExceptions() );
 		Assert::IsTrue( !invalidTokens.empty() );
 		Assert::IsTrue( invalidTokens.back().getType() == TokenType::EOFSYMBOL );
 	}

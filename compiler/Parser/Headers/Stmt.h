@@ -5,8 +5,8 @@
 #include <vector>
 
 #include "Expr.h"
-#include "..\Scanner\Token.h"
-#include "..\Semantics\Scope.h"
+#include "..\..\Scanner\Headers\Token.h"
+#include "..\..\Semantics\Headers\Scope.h"
 
 struct ExpressionStmt
 {

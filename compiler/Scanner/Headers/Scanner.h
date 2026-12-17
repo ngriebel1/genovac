@@ -28,8 +28,8 @@ public:
 	[[nodiscard]] std::vector<Token> scanLine();
 
 	// CONSTRUCTOR
-	explicit Scanner( const std::string_view SOURCE )
-		: reader( SOURCE ),
+	explicit Scanner( const std::string_view SOURCE, const std::string_view PATH = {} )
+		: reader( SOURCE, PATH ),
 		exception( false ),
 		hasBeenScanned( false )
 	{
@@ -44,7 +44,7 @@ public:
 	[[nodiscard]] std::vector<Token> scan();
 
 	// PUBLIC METHODS
-	[[nodiscard]] bool hasExceptions() const
+	[[nodiscard]] bool hadExceptions() const
 	{
 		return exception;
 	}

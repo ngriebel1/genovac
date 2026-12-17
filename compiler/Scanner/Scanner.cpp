@@ -6,17 +6,11 @@
 #include <variant>
 #include <vector>
 
-#include "Location.h"
-#include "Scanner.h"
-#include "ScannerException.h"
-#include "SourceReader.h"
-#include "Token.h"
-
-namespace
-{
-constexpr const char* errorColor = "\033[38;2;220;90;90m";
-constexpr const char* colorReset = "\033[0m";
-}
+#include "Headers\Location.h"
+#include "Headers\Scanner.h"
+#include "..\Exceptions\ScannerException.h"
+#include "Headers\SourceReader.h"
+#include "Headers\Token.h"
 
 // A simple preprocessor definition to simplify a repeating statement
 #define RAW_LEXEME reader.getSource().substr(tokenStart.getIndex(), reader.getCurrentIndex() - tokenStart.getIndex())
@@ -1114,7 +1108,7 @@ std::vector<Token> Scanner::scan()
 {
 	if (hasBeenScanned)
 	{
-		throw ScannerException( "Scanner has already scanned this source." );
+		throw ScannerException( "Scanner has already scanned this source.", reader.getSourcePath() );
 	}
 
 	// This loop allows the collection of all
@@ -1139,7 +1133,7 @@ std::vector<Token> Scanner::scan()
 		catch (const ScannerException& e)
 		{
 			exception = true;
-			std::cerr << errorColor << "[Error]" << colorReset << ": " << e.what() << "\n";
+			std::cerr << DiagnosticFormatter::errorPrefix( e.getSourcePath() ) << e.what() << "\n";
 		}
 	}
 

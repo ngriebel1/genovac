@@ -6,7 +6,8 @@
 #include <variant>
 #include <vector>
 
-#include "../Scanner/Token.h"
+#include "..\..\Scanner\Headers\Token.h"
+#include "..\..\Scanner\Headers\Location.h"
 
 struct Expr;
 struct Stmt;
@@ -18,6 +19,7 @@ struct LiteralExpr
 {
 	using LiteralValue = Token::LiteralValue;
 	LiteralValue value;
+	Token literalToken;
 };
 
 struct VariableExpr
@@ -30,6 +32,13 @@ struct AssignmentExpr
 	ExprPtr target; 
 	Token assignOp;
 	ExprPtr expression;
+};
+
+struct CallExpr
+{
+	ExprPtr callee;
+	std::vector<ExprPtr> arguments;
+	Location location;
 };
 
 struct LogicalExpr
@@ -91,20 +100,24 @@ struct BinaryExpr
 struct CaseBlock
 {
 	std::vector<StmtPtr> statements;
+	Location startLocation;
 };
 
 // The case arm itself
 struct CaseArm
 {
 	using BodyVariant = std::variant<ExprPtr, CaseBlock>;
+
 	ExprPtr label;
 	BodyVariant body;
+	bool isDefault;
 };
 
 // The default arm (simply no label)
 struct DefaultArm
 {
 	using BodyVariant = std::variant<ExprPtr, CaseBlock>;
+
 	BodyVariant body;
 };
 
@@ -133,6 +146,7 @@ struct Expr
 		LiteralExpr,
 		VariableExpr,
 		GroupingExpr,
+		CallExpr,
 		UnaryExpr,
 		BinaryExpr,
 		SwitchExpr

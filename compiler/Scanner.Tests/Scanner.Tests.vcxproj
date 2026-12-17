@@ -81,8 +81,12 @@
   </ItemDefinitionGroup>
   <ItemGroup>
 	<ClCompile Include="ScannerTests.cpp" />
+	<ClCompile Include="ParserRecoveryTests.cpp" />
 	<ClCompile Include="..\Scanner\Scanner.cpp" />
 	<ClCompile Include="..\Scanner\SourceReader.cpp" />
+	<ClCompile Include="..\Parser\ExpressionParser.cpp" />
+	<ClCompile Include="..\Parser\Parser.cpp" />
+	<ClCompile Include="..\Parser\TokenStream.cpp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

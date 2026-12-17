@@ -30,6 +30,9 @@
     <Filter Include="Header Files\Scanner">
       <UniqueIdentifier>{4abc084e-67a7-47fc-a6ce-1a70836e0573}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Header Files\Exceptions">
+      <UniqueIdentifier>{e684e654-e2de-4890-97de-2744edec5f81}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Scanner\Scanner.cpp">
@@ -62,47 +65,67 @@
     <ClCompile Include="Semantics\Scope.cpp">
       <Filter>Source Files\Semantics</Filter>
     </ClCompile>
+    <ClCompile Include="Semantics\SemanticAnalyzer.cpp">
+      <Filter>Source Files\Semantics</Filter>
+    </ClCompile>
+    <ClCompile Include="Semantics\SemanticTypeAnalysis.cpp">
+      <Filter>Source Files\Semantics</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Parser\ParserException.h">
+    <ClInclude Include="Exceptions\ParserException.h">
+      <Filter>Header Files\Exceptions</Filter>
+    </ClInclude>
+    <ClInclude Include="Parser\Headers\Expr.h">
       <Filter>Header Files\Parser</Filter>
     </ClInclude>
-    <ClInclude Include="Parser\Expr.h">
+    <ClInclude Include="Parser\Headers\Parser.h">
       <Filter>Header Files\Parser</Filter>
     </ClInclude>
-    <ClInclude Include="Parser\Parser.h">
+    <ClInclude Include="Parser\Headers\TokenStream.h">
       <Filter>Header Files\Parser</Filter>
     </ClInclude>
-    <ClInclude Include="Parser\TokenStream.h">
+    <ClInclude Include="Parser\Headers\Stmt.h">
       <Filter>Header Files\Parser</Filter>
     </ClInclude>
-    <ClInclude Include="Parser\Stmt.h">
+    <ClInclude Include="Parser\Headers\PrettyPrinter.h">
       <Filter>Header Files\Parser</Filter>
     </ClInclude>
-    <ClInclude Include="Parser\PrettyPrinter.h">
-      <Filter>Header Files\Parser</Filter>
-    </ClInclude>
-    <ClInclude Include="Semantics\Scope.h">
+    <ClInclude Include="Semantics\Headers\Scope.h">
       <Filter>Header Files\Semantics</Filter>
     </ClInclude>
-    <ClInclude Include="Scanner\Token.h">
+    <ClInclude Include="Scanner\Headers\Token.h">
       <Filter>Header Files\Scanner</Filter>
     </ClInclude>
-    <ClInclude Include="Scanner\Location.h">
+    <ClInclude Include="Scanner\Headers\Location.h">
       <Filter>Header Files\Scanner</Filter>
     </ClInclude>
-    <ClInclude Include="Scanner\Scanner.h">
+    <ClInclude Include="Scanner\Headers\Scanner.h">
       <Filter>Header Files\Scanner</Filter>
     </ClInclude>
-    <ClInclude Include="Scanner\ScannerException.h">
+    <ClInclude Include="Exceptions\ScannerException.h">
+      <Filter>Header Files\Exceptions</Filter>
+    </ClInclude>
+    <ClInclude Include="Scanner\Headers\SourceReader.h">
       <Filter>Header Files\Scanner</Filter>
     </ClInclude>
-    <ClInclude Include="Scanner\SourceReader.h">
-      <Filter>Header Files\Scanner</Filter>
+    <ClInclude Include="Semantics\Headers\SemanticAnalyzer.h">
+      <Filter>Header Files\Semantics</Filter>
+    </ClInclude>
+    <ClInclude Include="Exceptions\SemanticException.h">
+      <Filter>Header Files\Exceptions</Filter>
+    </ClInclude>
+    <ClInclude Include="Exceptions\DiagnosticFormatter.h">
+      <Filter>Header Files\Exceptions</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="Scanner.Tests\Scanner.Tests.vcxproj" />
     <None Include="..\..\..\..\OneDrive\Desktop\compiler\documentation\genovaEBNF_Grammar.rtf" />
+  </ItemGroup>
+  <ItemGroup>
+    <Image Include="..\..\..\..\OneDrive\Desktop\Genova Mascot.jpeg">
+      <Filter>Source Files</Filter>
+    </Image>
   </ItemGroup>
 </Project>

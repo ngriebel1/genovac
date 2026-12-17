@@ -20,12 +20,13 @@
 class SourceReader
 {
 	std::string source;
+	std::string path;
 	size_t sourceSize;
 	Location at;
 
 public:
-	explicit SourceReader( std::string_view SOURCE )
-		: source( SOURCE ), sourceSize( SOURCE.length() ), at( 1, 1, 0 ) {}
+	explicit SourceReader( std::string_view SOURCE, std::string_view PATH = {} )
+		: source( SOURCE ), path( PATH ), sourceSize( SOURCE.length() ), at( 1, 1, 0 ) {}
 
 	// Stream control methods
 	char get();
@@ -56,6 +57,9 @@ public:
 	}
 	[[nodiscard]] std::string_view getSource() const noexcept {
 		return this->source;
+	}
+	[[nodiscard]] std::string_view getSourcePath() const noexcept {
+		return this->path;
 	}
 	[[nodiscard]] Location getLocation()		const {
 		return this->at;

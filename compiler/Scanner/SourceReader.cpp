@@ -1,6 +1,6 @@
 // Local dependencies
-#include "ScannerException.h"
-#include "SourceReader.h"
+#include "..\Exceptions\ScannerException.h"
+#include "Headers\SourceReader.h"
 
 // Get the current character in the source
 // string and advance the char pointer
@@ -48,7 +48,7 @@ char SourceReader::previous() const {
 
 	// Cannot get any more previous characters 
 	throw ScannerException(
-		"[Scanner]: No previous characters available"
+		"[Scanner]: No previous characters available", getSourcePath()
 	);
 }
 

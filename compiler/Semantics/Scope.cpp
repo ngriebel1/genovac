@@ -1,11 +1,16 @@
-#include "Scope.h"
-
+// Standard Library dependencies
+#include <algorithm>
 #include <string_view>
 #include <cstdint>
 #include <string>
+#include <utility>
 #include <type_traits>
-#include "..\Scanner\Token.h"
-#include "..\Parser\Stmt.h"
+#include <vector>
+
+// Local dependencies
+#include "Headers/Scope.h"
+#include "../Scanner/Headers/Token.h"
+#include "../Parser/Headers/Stmt.h"
 
 namespace
 {
@@ -52,9 +57,14 @@ namespace
 		hashU64(hash, static_cast<std::uint64_t>(type.ptrDepth));
 		hashU64(hash, static_cast<std::uint64_t>(type.modifiers.size()));
 
+		std::vector<Token::TokenType> sortedModifiers;
 		for (const Token& modifier : type.modifiers)
+			sortedModifiers.push_back(modifier.getType());
+
+		std::ranges::sort(sortedModifiers);
+		for (const Token::TokenType modifier : sortedModifiers)
 		{
-			const auto modifierValue = static_cast<TokenValue>(modifier.getType());
+			const auto modifierValue = static_cast<TokenValue>(modifier);
 			hashU64(hash, static_cast<std::uint64_t>(modifierValue));
 		}
 	}
@@ -83,10 +93,37 @@ bool Scope::declare( Variable&& VARIABLE )
 	return variables.try_emplace( VARIABLE.name, std::move( VARIABLE ) ).second;
 }
 
+/// @brief Adds a function to this scope if its name is not already declared here
+/// @param FUNCTION The function to move into the scope on successful insertion
+/// @return `true` if the variable was added; `false` if this scope already contains that name.
+bool Scope::declare( Function&& FUNCTION )
+{
+	// Get the overload vector for FUNCTION.name
+	auto& overloads = functions[FUNCTION.name];
+
+	// Set FUNCTION's signature hash
+	FUNCTION.signatureHash = hashFunctionSignature( FUNCTION );
+
+	// Check against each overload
+	for (const Function& existing : overloads)
+	{
+		// Compare the functions
+		if (existing == FUNCTION)
+		{
+			// They match. Return false (cannot declare)
+			return false;
+		}
+	}
+
+	// The function does not exist. Add it to an overload list (can declare)
+	overloads.push_back( std::move( FUNCTION ) );
+	return true;
+}
+
 /// @brief Finds a variable declared in this scope only.<br>
 /// @param name The identifier to find.<br>
 /// @return A pointer to the variable, or `nullptr` if it is not declared in this scope.
-const Variable* Scope::lookupLocal( const std::string& name ) const
+const Variable* Scope::variableLookupLocal( const std::string& name ) const
 {
 	const auto it = variables.find( name );
 	return it != variables.end() ? &it->second : nullptr;
@@ -95,10 +132,10 @@ const Variable* Scope::lookupLocal( const std::string& name ) const
 /// @brief Looks up a variable by name in the current scope, then recursively in parent scopes.<br>
 /// @param name The identifier to search for.<br>
 /// @return A pointer to the matching <b>Variable</b> if found; otherwise <b>nullptr</b>.
-const Variable* Scope::lookup( const std::string& name ) const
+const Variable* Scope::variableLookup( const std::string& name ) const
 {
 	// If we find the variable, return a pointer to it
-	if (const Variable* variable = lookupLocal(name))
+	if (const Variable* variable = variableLookupLocal(name))
 	{
 		return variable;
 	}
@@ -106,6 +143,37 @@ const Variable* Scope::lookup( const std::string& name ) const
 	// return nullptr if we reach the end,
 	// or recurse into the parent and check it
 	return parent != nullptr
-		? parent->lookup( name )
+		? parent->variableLookup( name )
+		: nullptr;
+}
+
+/// @brief Finds a function declared in this scope only.<br>
+/// @param name The function's identifier<br>
+/// @return A pointer to the function overload list, or `nullptr` if it is not declared in this scope.
+const std::vector<Function>* Scope::functionLookupLocal( const std::string& name) const
+{
+	// TODO: Instead of returning the overload list, 
+	//		 look through the list and return the proper
+	//		 overloaded function 
+	const auto it = functions.find( name );
+	// We cannot return a single function because this is going to be an overload list
+	return it != functions.end() ? &it->second : nullptr;
+}
+
+/// @brief Looks up a function by name in the current scope, then recursively in parent scopes.<br>
+/// @param name The function's identifier<br>
+/// @return A pointer to the matching function overload list if found; otherwise <b>nullptr</b>.
+const std::vector<Function>* Scope::functionLookup( const std::string& name) const
+{
+	// If we find the function, return a pointer to it
+	if (const std::vector<Function>* function = functionLookupLocal(name))
+	{
+		return function;
+	}
+
+	// Return nullptr if we reach the end
+	// or recurse into the parent and check it
+	return parent != nullptr
+		? parent->functionLookup( name )
 		: nullptr;
 }

@@ -5,17 +5,19 @@
 #include <string>
 #include <string_view>
 
-#include "..\Scanner\Token.h"
+#include "..\..\Scanner\Headers\Token.h"
 #include "TokenStream.h"
 #include "Expr.h"
 #include "Stmt.h"
 
 struct Stmt;
+class ParserException;
 
 class Parser
 {
 	TokenStream stream;
 	std::string_view source;
+	std::string path;
 	bool exceptions;
 
 	// Expression recursive-descent methods
@@ -31,6 +33,7 @@ class Parser
 	[[nodiscard]] ExprPtr addition();			// +, -
 	[[nodiscard]] ExprPtr factor();				// *, /, %
 	[[nodiscard]] ExprPtr unary();				// +, -, *, &, ++, --
+	[[nodiscard]] ExprPtr call();
 	[[nodiscard]] ExprPtr term();				// Identifiers, Literals, ( Expr* ) groupings and switch expressions
 
 	// Switch Expression methods (belongs to expressions)
@@ -46,7 +49,6 @@ class Parser
 	[[nodiscard]] BlockStmt parseBlock();
 	[[nodiscard]] StmtPtr parseReturnStmt();
 	[[nodiscard]] StmtPtr parseYieldStmt();
-	[[nodiscard]] StmtPtr parseAssignmentStmt();
 	[[nodiscard]] StmtPtr parseIfStmt();
 	[[nodiscard]] StmtPtr parseWhileStmt();
 	[[nodiscard]] StmtPtr parseDeclarationStmt();
@@ -57,6 +59,14 @@ class Parser
 
 	// Statement parser
 	[[nodiscard]] StmtPtr parseStatement();
+	void parseStatementRecovering(std::vector<StmtPtr>& statements, bool inBlock);
+	void synchronizeStatement(std::size_t start, bool inBlock);
+	void reportException(const ParserException& exception);
+
+	[[nodiscard]] std::string_view getSourcePath() const
+	{
+		return this->path;
+	}
 
 	// Return a reference to the source string
 	[[nodiscard]] std::string_view getSource() const
@@ -68,8 +78,8 @@ class Parser
 		/// @brief Primary Parser object constructor<br>
 		/// @param TOKENLIST const std::vector<Token> &TOKENLIST
 		/// @param SOURCE const std::string &SOURCE
-		[[nodiscard]] Parser(const std::vector<Token> &TOKENLIST, const std::string &SOURCE)
-			: stream(TOKENLIST, SOURCE), source(SOURCE)
+		[[nodiscard]] Parser(const std::vector<Token> &TOKENLIST, const std::string &SOURCE, const std::string_view SOURCEPATH)
+			: stream(TOKENLIST, SOURCE, SOURCEPATH), source(SOURCE), path(SOURCEPATH)
 		{
 			// No exceptions encountered yet
 			exceptions = false;

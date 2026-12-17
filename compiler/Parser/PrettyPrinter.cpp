@@ -7,7 +7,7 @@
 #include <utility>
 #include <vector>
 
-#include "PrettyPrinter.h"
+#include "Headers\PrettyPrinter.h"
 
 namespace
 {
@@ -382,6 +382,17 @@ TreeLayout layout(const Expr& expression)
 			appendPadded(lines, child.lines, childOffset, width);
 			return { std::move(lines), root, width };
 		}
+		else if constexpr (std::is_same_v<Node, CallExpr>)
+		{
+			std::vector<TreeLayout> arguments;
+			arguments.reserve(node.arguments.size());
+			for (const ExprPtr& argument : node.arguments)
+				arguments.push_back(layoutChild(argument));
+			return layoutNode("CallExpression", {
+				layoutNode("Callee", { layoutChild(node.callee) }),
+				layoutNode("Arguments", arguments)
+			});
+		}
 		else if constexpr (std::is_same_v<Node, UnaryExpr>)
 		{
 			const std::string fixity = node.fixity == UnaryFixity::PREFIX ? "Prefix" : "Postfix";
@@ -420,7 +431,10 @@ TreeLayout layout(const Expr& expression)
 			for (const CaseArm& arm : node.arms)
 			{
 				std::vector<TreeLayout> armChildren;
-				armChildren.push_back(layoutNode("Case", { layoutChild(arm.label) }));
+				if (arm.label)
+					armChildren.push_back(layoutNode("Case", { layoutChild(arm.label) }));
+				else
+					armChildren.push_back(layoutNode("Default", {}));
 
 				armChildren.push_back(std::visit([](const auto& body) -> TreeLayout
 				{

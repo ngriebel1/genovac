@@ -1,8 +1,8 @@
 #include <vector>
 
-#include "..\Scanner\Token.h"
-#include "TokenStream.h"
-#include "ParserException.h"
+#include "..\Scanner\Headers\Token.h"
+#include "Headers\TokenStream.h"
+#include "..\Exceptions\ParserException.h"
 
 /// @brief Check if pointer is at the end of the token list
 /// @return A boolean representing truth of pointer < tokenList.size()
@@ -26,7 +26,7 @@ const Token& TokenStream::consume(const Token::TokenType &TYPE, const std::strin
 		return get();
 	}
 
-	throw ParserException( MESSAGE, source, peek() );
+	throw ParserException( MESSAGE, source, path, peek() );
 }
 
 /// @brief Check whether a provided token type is the same as the current type
@@ -69,11 +69,11 @@ const Token& TokenStream::get()
 	// Throw an exception for an empty list
 	if (tokenList.empty())
 	{
-		throw ParserException( "Empty token list received by parser" );
+		throw ParserException( "Empty token list received by parser", path );
 	}
 
 	// Throw an exception for a missing EOF token
-	throw ParserException( "Missing EOF token in token list" );
+	throw ParserException( "Missing EOF token in token list", path );
 }
 
 /// @brief Advance internal position of the token stream without returning a value
@@ -94,7 +94,7 @@ const Token& TokenStream::previous() const
 		return tokenList.at( pointer - 1 );
 	}
 
-	throw ParserException( "No more previous tokens to return" );
+	throw ParserException( "No more previous tokens to return", path );
 }
 
 /// @brief Returns the size of the current token list<br>

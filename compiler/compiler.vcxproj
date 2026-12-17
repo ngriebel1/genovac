@@ -150,24 +150,32 @@
     <ClCompile Include="Parser\Parser.cpp" />
     <ClCompile Include="Parser\ExpressionParser.cpp" />
     <ClCompile Include="Semantics\Scope.cpp" />
+    <ClCompile Include="Semantics\SemanticAnalyzer.cpp" />
+    <ClCompile Include="Semantics\SemanticTypeAnalysis.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="Parser\Parser.h" />
-    <ClInclude Include="Parser\PrettyPrinter.h" />
-    <ClInclude Include="Parser\Stmt.h" />
-    <ClInclude Include="Parser\TokenStream.h" />
-    <ClInclude Include="Scanner\Location.h" />
-    <ClInclude Include="Scanner\Scanner.h" />
-    <ClInclude Include="Scanner\ScannerException.h" />
-    <ClInclude Include="Scanner\SourceReader.h" />
-    <ClInclude Include="Scanner\Token.h" />
-    <ClInclude Include="Parser\ParserException.h" />
-    <ClInclude Include="Parser\Expr.h" />
-    <ClInclude Include="Semantics\Scope.h" />
+    <ClInclude Include="Exceptions\DiagnosticFormatter.h" />
+    <ClInclude Include="Parser\Headers\Parser.h" />
+    <ClInclude Include="Parser\Headers\PrettyPrinter.h" />
+    <ClInclude Include="Parser\Headers\Stmt.h" />
+    <ClInclude Include="Parser\Headers\TokenStream.h" />
+    <ClInclude Include="Scanner\Headers\Location.h" />
+    <ClInclude Include="Scanner\Headers\Scanner.h" />
+    <ClInclude Include="Exceptions\ScannerException.h" />
+    <ClInclude Include="Scanner\Headers\SourceReader.h" />
+    <ClInclude Include="Scanner\Headers\Token.h" />
+    <ClInclude Include="Exceptions\ParserException.h" />
+    <ClInclude Include="Parser\Headers\Expr.h" />
+    <ClInclude Include="Semantics\Headers\Scope.h" />
+    <ClInclude Include="Semantics\Headers\SemanticAnalyzer.h" />
+    <ClInclude Include="Exceptions\SemanticException.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="..\..\..\..\OneDrive\Desktop\compiler\documentation\genovaEBNF_Grammar.rtf" />
     <None Include="Scanner.Tests\Scanner.Tests.vcxproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Image Include="..\..\..\..\OneDrive\Desktop\Genova Mascot.jpeg" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

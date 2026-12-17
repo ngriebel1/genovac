@@ -4,11 +4,11 @@
 #include <string>
 #include <vector>
 
-#include "Parser.h"
-#include "TokenStream.h"
-#include "..\Scanner\Token.h"
-#include "ParserException.h"
-#include "Expr.h"
+#include "Headers\Parser.h"
+#include "Headers\TokenStream.h"
+#include "..\Scanner\Headers\Token.h"
+#include "..\Exceptions\ParserException.h"
+#include "Headers\Expr.h"
 
 // Primary entry point (used by the statement parser)
 ExprPtr Parser::parseExpression()
@@ -56,7 +56,7 @@ ExprPtr Parser::assignment()
 
 		throw ParserException(
 			"Invalid identifier found at",
-			getSource(),
+			getSource(), getSourcePath(),
 			expressionStart,
 			expressionEnd
 		);
@@ -185,7 +185,7 @@ ExprPtr Parser::equality()
 		{
 			throw ParserException(
 				"Unexpected operator '" + std::string( stream.peek().getLexeme() ) + "' at",
-				getSource(),
+				getSource(), getSourcePath(),
 				stream.peek()
 			);
 		}
@@ -225,7 +225,7 @@ ExprPtr Parser::relational()
 		{
 			throw ParserException(
 				"Unexpected operator '" + std::string( stream.peek().getLexeme() ) + "' at",
-				getSource(),
+				getSource(), getSourcePath(),
 				stream.peek()
 			);
 		}
@@ -339,7 +339,7 @@ ExprPtr Parser::unary()
 	}
 
 	// Postfix?
-	auto operand = term();
+	auto operand = call();
 	if (stream.match(Token::TokenType::PLUS_PLUS, Token::TokenType::MINUS_MINUS))
 	{
 		return std::make_unique<Expr>(
@@ -360,6 +360,59 @@ ExprPtr Parser::unary()
 // Switch Expression related methods
 CaseArm Parser::parseCase()
 {
+	if (stream.match(Token::TokenType::DEFAULT))
+	{
+		if (stream.match(Token::TokenType::ARROW_EQUAL))
+		{
+			// Block body
+			if (stream.match(Token::TokenType::LEFT_BRACE))
+			{
+				const Token& start = stream.previous();
+				std::vector<StmtPtr> blockBody { };
+
+				while (!stream.isAtEnd())
+				{
+					// End of block?
+					if (stream.match(Token::TokenType::RIGHT_BRACE))
+					{
+						return CaseArm {
+							.label = nullptr,
+							.body = CaseBlock {
+								.statements = std::move(blockBody),
+								.startLocation = start.getLocation()
+							},
+
+							.isDefault = true
+						};
+					}
+
+					// Otherwise, parse current statement
+					parseStatementRecovering( blockBody, true );
+				}
+
+				// Missing right brace
+				throw ParserException(
+					"Missing closing brace in case block starting at",
+					getSource(), getSourcePath(),
+					start
+				);
+			}
+
+			// Expression body
+			ExprPtr BODY = parseExpression();
+
+			if (stream.match(Token::TokenType::SEMICOLON))
+			{
+				// Return default case arm
+				return CaseArm {
+					.label = nullptr,
+					.body = std::move( BODY ),
+					.isDefault = true
+				};
+			}
+		}
+	}
+
 	if (stream.match(Token::TokenType::CASE))
 	{
 		// Get the case label
@@ -390,18 +443,20 @@ CaseArm Parser::parseCase()
 						return CaseArm {
 							.label = std::move( LABEL ),
 							.body = CaseBlock {
-									.statements = std::move( STATEMENTS )
-							}
+									.statements = std::move( STATEMENTS ),
+								.startLocation = start.getLocation()
+							},
+
+							.isDefault = false
 						};
 					}
 
-					// Get a statement, put it in the vector
-					STATEMENTS.push_back( parseStatement() );
+					parseStatementRecovering(STATEMENTS, true);
 				}
 
 				throw ParserException(
 					"Missing closing brace in case block starting at",
-					getSource(),
+					getSource(), getSourcePath(),
 					start
 				);
 			}
@@ -417,14 +472,15 @@ CaseArm Parser::parseCase()
 				{
 					return CaseArm {
 						.label = std::move( LABEL ),
-						.body = std::move( BODY )
+						.body = std::move( BODY ),
+						.isDefault = false
 					};
 				}
 
 				// Missing required semicolon
 				throw ParserException(
 					"Expected ';' after case body, got '" + std::string( stream.peek().getLexeme() ) + "' at",
-					getSource(),
+					getSource(), getSourcePath(),
 					stream.peek()
 				);
 			}
@@ -433,7 +489,7 @@ CaseArm Parser::parseCase()
 		// Missing equal arrow
 		throw ParserException(
 			"Expected '=>', but got '" + std::string(stream.peek().getLexeme()) + "' at",
-			getSource(),
+			getSource(), getSourcePath(),
 			stream.peek()
 		);
 	}
@@ -441,13 +497,58 @@ CaseArm Parser::parseCase()
 	// Unknown/unexpected token
 	throw ParserException(
 		"Unexpected token '" + std::string( stream.peek().getLexeme() ) + "' at",
-		getSource(),
+		getSource(), getSourcePath(),
 		stream.peek()
 	);
 }
 
-
 // End switch expression related methods
+
+ExprPtr Parser::call()
+{
+	// Get the potential identifier (function name)
+	ExprPtr CALLEE = term();
+
+	// Get the location of our identifier for exception diagnostics
+	const Token& start = stream.previous();
+
+	// Make sure we're actually a call expression
+	if (stream.match(Token::TokenType::LEFT_PAREN))
+	{
+		std::vector<ExprPtr> ARGUMENTS { };
+
+		if (!stream.check( Token::TokenType::RIGHT_PAREN ))
+		{
+			do
+			{
+				ARGUMENTS.push_back( parseExpression() );
+			}
+			while (stream.match( Token::TokenType::COMMA ));
+		}
+
+		if (!stream.match( Token::TokenType::RIGHT_PAREN ))
+		{
+			throw ParserException(
+				"Expected ')' after function arguments at",
+				getSource(), getSourcePath(),
+				stream.peek()
+			);
+		}
+
+		// We reached right_paren -- put the call expr on the tree
+		return std::make_unique<Expr>(
+			Expr {
+				.node = CallExpr {
+					.callee = std::move(CALLEE),
+					.arguments = std::move(ARGUMENTS),
+					.location = start.getLocation()
+				}
+			}
+		);
+	}
+
+	return CALLEE;
+}
 
 ExprPtr Parser::term()
 {
@@ -486,7 +587,8 @@ ExprPtr Parser::term()
 			return std::make_unique<Expr>(
 				Expr { 
 					.node = LiteralExpr{
-						.value = token.getType() == Token::TokenType::TRUE
+						.value = token.getType() == Token::TokenType::TRUE,
+						.literalToken = token
 					} 
 				}
 			);
@@ -496,7 +598,8 @@ ExprPtr Parser::term()
 		return std::make_unique<Expr>(
 			Expr {
 				.node = LiteralExpr{
-					.value = token.getLiteral()
+					.value = token.getLiteral(),
+					.literalToken = token
 				}
 			}
 		);
@@ -516,7 +619,7 @@ ExprPtr Parser::term()
 		{
 			throw ParserException(
 					"Unterminated expression grouping starting at",
-					getSource(),
+					getSource(), getSourcePath(),
 					openParen,
 					stream.peek()
 			);
@@ -532,21 +635,12 @@ ExprPtr Parser::term()
 		);
 	}
 
-	// SWITCH EXPR (?)
+	// SWITCH EXPR
 	if (stream.match(Token::TokenType::SWITCH))
 	{
-		// TODO: Implement the switch expression
-		//			We have discovered that these switch expressions
-		//			need to have a greater precedence than mostly
-		//			everything because it must be deduced first,
-		//			an example is assignment: it wouldn't make sense
-		//			to try to assign the switch expression itself to
-		//			a variable, we will instead need something that is
-		//			already in tree form (switch expression needs to be
-		//			evaluated first)
+		// Get start token for certain exception messages
+		const Token& start = stream.previous();
 
-		// The switch expression selects code to run 
-		// according to the value of an expression.
 		if (stream.match(Token::TokenType::LEFT_PAREN))
 		{
 			// Get the selector expression
@@ -557,42 +651,65 @@ ExprPtr Parser::term()
 				if (stream.match(Token::TokenType::LEFT_BRACE))
 				{
 					std::vector<CaseArm> caseArms;
+					int totalDefaults = 0;
+
+					// Get all case arms
 					while (!stream.isAtEnd() && !stream.match(Token::TokenType::RIGHT_BRACE))
 					{
-						// Parse each case and add it to the caseArms vector
-						caseArms.push_back( parseCase() );
+						CaseArm arm = parseCase();
+
+						// Look for the default arm
+						if (arm.isDefault)
+						{
+							++totalDefaults;
+						}
+
+						caseArms.push_back( std::move(arm) );
 					}
 
-					if (stream.match(Token::TokenType::SEMICOLON))
+					// Throw an exception if the switch expression has
+					// no default arm
+					if (totalDefaults < 1)
 					{
-						return std::make_unique<Expr>(
-							Expr {
-								.node = SwitchExpr {
-									.selector = std::move( selector ),
-									.arms = std::move( caseArms )
-								}
-							}
+						throw ParserException(
+							"Switch expression requires a default arm",
+							getSource(), getSourcePath(),
+							start
 						);
 					}
 
-					throw ParserException(
-						"Missing semicolon at",
-						getSource(),
-						stream.peek()
+					// Throw an exception if the switch expression has
+					// multiple default arms
+					if (totalDefaults > 1)
+					{
+						throw ParserException(
+							"Switch expressions cannot contain more than one default arm",
+							getSource(), getSourcePath(),
+							start
+						);
+					}
+
+					return std::make_unique<Expr>(
+						Expr {
+							.node = SwitchExpr {
+								.selector = std::move( selector ),
+								.arms = std::move( caseArms )
+							}
+						}
 					);
 				}
 			}
 
 			throw ParserException(
 				"Expected ')', got '" + std::string(stream.peek().getLexeme()) + "' at",
-				getSource(),
+				getSource(), getSourcePath(),
 				stream.peek()
 			);
 		}
 
 		throw ParserException(
 			"Malformed switch selector at",
-			getSource(),
+			getSource(), getSourcePath(),
 			stream.peek()
 		);
 	}
@@ -602,7 +719,7 @@ ExprPtr Parser::term()
 		"Expected Variable, Literal or '(', but got '"
 		  + std::string( stream.peek().getLexeme() )
 		  + "'",
-		getSource(),
+		getSource(), getSourcePath(),
 		stream.peek()
 	);
 }
